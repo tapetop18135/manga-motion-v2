@@ -1,0 +1,11 @@
+# runtime / large / private — never commit
+.venv/
+__pycache__/
+*.pyc
+models/
+inputs/
+outputs/
+data/
+tools/llama.cpp/
+tools/pylibs/
+*.log

@@ -1,0 +1,15 @@
+[project]
+name = "manga-animate"
+version = "0.1.0"
+description = "Local manga panel → anime clip test bench (FastAPI in front of ComfyUI + Wan 2.2)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "httpx>=0.27",
+    "websockets>=13",
+    "python-multipart>=0.0.12",
+]
+
+[tool.uv]
+package = false

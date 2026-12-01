@@ -1,0 +1,65 @@
+# manga-animate: ComfyUI (GPU) + FastAPI (web/queue) ใต้ process-compose — ตัวไหนล้มจะเปิดใหม่เอง
+#
+#   scripts\stack.ps1 up         เปิดทั้งหมด + หน้าจอดู log สด (-NoShow = รันซ่อนเบื้องหลัง)
+#   scripts\stack.ps1 status     ตัวไหนเปิดอยู่ / restart กี่ครั้ง
+#   scripts\stack.ps1 logs comfyui
+#   scripts\stack.ps1 restart api
+#   scripts\stack.ps1 down
+#
+# เว็บ: http://127.0.0.1:8020   ·   ComfyUI: http://127.0.0.1:8188   ·   log: data\logs\
+# โมเดลอยู่ที่ models\ (ComfyUI อ่านผ่าน C:\ComfyUI_windows_portable\ComfyUI\extra_model_paths.yaml)
+
+version: "0.5"
+
+environment:
+  - "PYTHONUTF8=1"
+  - "PYTHONUNBUFFERED=1"
+
+log_configuration: &logcfg
+  disable_json: true
+  no_color: true
+  no_metadata: true
+  add_timestamp: true
+  timestamp_format: "2006-01-02 15:04:05"
+  flush_each_line: true
+  rotation:
+    max_size_mb: 20
+    max_backups: 3
+
+processes:
+  comfyui:
+    description: "ComfyUI + Wan 2.2 (GPU) http://127.0.0.1:8188"
+    working_dir: C:\ComfyUI_windows_portable
+    # --preview-method auto: ส่งภาพ preview ระหว่าง sampling ให้หน้าเว็บ
+    command: python_embeded\python.exe -s ComfyUI\main.py --windows-standalone-build --listen 127.0.0.1 --port 8188 --preview-method auto --output-directory C:\work\manga-animate\outputs --input-directory C:\work\manga-animate\inputs
+    log_location: data\logs\comfyui.log
+    log_configuration: *logcfg
+    availability:
+      restart: always
+      backoff_seconds: 10   # ล้มเพราะ RAM เต็ม → รอให้แรมคืนก่อนเปิดใหม่
+      max_restarts: 0
+    readiness_probe:
+      http_get: { host: 127.0.0.1, port: 8188, path: /system_stats }
+      initial_delay_seconds: 10
+      period_seconds: 30
+      timeout_seconds: 10
+      failure_threshold: 5
+    shutdown:
+      timeout_seconds: 15
+
+  api:
+    description: "เว็บ + คิว http://127.0.0.1:8020"
+    working_dir: .
+    command: .venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8020
+    log_location: data\logs\api.log
+    log_configuration: *logcfg
+    availability:
+      restart: always
+      backoff_seconds: 5
+      max_restarts: 0
+    readiness_probe:
+      http_get: { host: 127.0.0.1, port: 8020, path: /api/status }
+      initial_delay_seconds: 3
+      period_seconds: 30
+      timeout_seconds: 10
+      failure_threshold: 3

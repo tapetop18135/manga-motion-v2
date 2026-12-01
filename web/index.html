@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>manga·animate</title>
+<style>
+  :root{--bg:#0e0f13;--panel:#16181d;--panel2:#1d2027;--line:#2a2e37;--text:#e8eaf0;--mute:#8b91a1;--acc:#7c5cff;--acc2:#a28bff;--ok:#33c48d;--warn:#f0a33a;--bad:#ef5b5b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,"Noto Sans Thai",sans-serif;overflow:hidden}
+  button{font:inherit}
+  header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel);height:56px}
+  .logo{font-weight:800}.logo span{color:var(--acc2)}
+  .tabs{display:flex;gap:4px;background:var(--bg);padding:3px;border-radius:10px;border:1px solid var(--line)}
+  .tab{padding:6px 14px;border-radius:8px;color:var(--mute);cursor:pointer;user-select:none}
+  .tab.on{background:var(--panel2);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+  .model{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+  .grow{flex:1}
+  .meta .brk{flex-basis:100%;height:0}
+  .pill{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--bad)}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .meter{width:56px;height:5px;background:var(--line);border-radius:3px;overflow:hidden}.meter i{display:block;height:100%;background:var(--ok);transition:width .4s}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
+  .btn:hover{border-color:var(--acc)} .btn:disabled{opacity:.45;cursor:default}
+  .btn.pri{background:var(--acc);border-color:var(--acc);font-weight:600}
+  .btn.on{border-color:var(--acc);color:var(--acc2)}
+  main{display:grid;grid-template-columns:400px 1fr 290px;height:calc(100vh - 56px)}
+  .left{border-right:1px solid var(--line);overflow:auto;padding:16px;background:var(--panel)}
+  .center{overflow:auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+  .rail{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+  h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:18px 0 8px}
+  .formhead{display:flex;align-items:center;gap:8px;margin-bottom:12px}.formhead b{font-size:15px}
+  .slots{display:grid;gap:10px}.slots.two{grid-template-columns:1fr 1fr}
+  .slot{position:relative;border:1px dashed var(--line);border-radius:12px;background:var(--bg);aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden;cursor:pointer}
+  .slot:hover,.slot.drag{border-color:var(--acc)} .slot.drag{background:#7c5cff14}
+  .slot .empty{text-align:center;color:var(--mute);font-size:12px;padding:10px;pointer-events:none}
+  .slot .empty b{display:block;font-size:22px;color:var(--text);margin-bottom:4px}
+  .slot img{width:100%;height:100%;object-fit:contain;background:#000;pointer-events:none}
+  .slot .tag{position:absolute;left:8px;top:8px;background:#000a;padding:2px 8px;border-radius:6px;font-size:11px}
+  .slot .acts{position:absolute;right:6px;top:6px;display:flex;gap:4px}
+  .slot .acts button{background:#000b;border:1px solid #fff3;color:#fff;border-radius:6px;width:28px;height:26px;cursor:pointer}
+  .slot .info{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,#000c);padding:16px 8px 6px;font-size:11px;color:#ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .swap{display:none;justify-content:center}.slots.two + .swap{display:flex}
+  textarea,input,select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit}
+  textarea{min-height:92px;resize:vertical}
+  textarea:focus,input:focus,select:focus{outline:none;border-color:var(--acc)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .chip{font-size:11px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;color:var(--mute);cursor:pointer;user-select:none}
+  .chip:hover{color:var(--text);border-color:var(--acc)}
+  .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .seg div{text-align:center;padding:7px 4px;border-radius:7px;color:var(--mute);font-size:12px;cursor:pointer;user-select:none}
+  .seg div.on{background:var(--panel2);color:var(--text)}
+  .seg small{display:block;font-size:10px;opacity:.7;pointer-events:none}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  label{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin:12px 0 6px}
+  label b{color:var(--text);font-weight:600}
+  input[type=range]{padding:0;accent-color:var(--acc)}
+  .seed{display:flex;gap:6px}.seed input{flex:1}
+  details.adv{margin-top:14px;border:1px solid var(--line);border-radius:10px;padding:0 12px 12px;background:var(--bg)}
+  details.adv summary{cursor:pointer;padding:10px 0 0;color:var(--mute);font-size:12px}
+  .run{position:sticky;bottom:-16px;background:var(--panel);padding:12px 0 16px;margin-top:16px}
+  .go{width:100%;background:linear-gradient(90deg,var(--acc),#5b8cff);border:0;color:#fff;font-weight:700;font-size:15px;padding:12px;border-radius:10px;cursor:pointer}
+  .go:disabled{opacity:.5;cursor:default}
+  .hint{text-align:center;color:var(--mute);font-size:11px;margin-top:6px}
+  .dims{font-size:12px;color:var(--mute);margin-top:6px}.dims b{color:var(--text)}
+  .stage{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .player{background:#000;border-radius:10px;height:min(62vh,640px);position:relative;overflow:hidden;display:grid;place-items:center}
+  /* fill the box and letterbox — never let tall clips overflow (max-height:% doesn't resolve inside the grid) */
+  .player > img.bgimg,.player video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+  .placeholder{color:var(--mute);text-align:center}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+  .kv{font-size:12px;color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 9px;white-space:nowrap}.kv b{color:var(--text)}
+  .ov{position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:#000}
+  .ov .bg{position:absolute;inset:0;background:center/contain no-repeat;filter:blur(10px);opacity:.55}
+  .ov .bg.sharp{filter:none;opacity:.9}
+  .ov .box{position:relative;width:min(540px,88%);background:#0e0f13d9;backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .ov .stp{font-size:12.5px;display:grid;grid-template-columns:18px 1fr auto;gap:3px 8px}
+  .segbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:10px 0}
+  .segbar i{display:block;height:100%;background:linear-gradient(90deg,#4b8bd6,var(--acc),var(--acc2));transition:width .4s}
+  .qbox{position:relative;text-align:center;background:#0e0f13d9;border:1px solid var(--line);border-radius:14px;padding:22px 26px}
+  .qbox b{font-size:26px;display:block}
+  .errbox{position:relative;background:#2a1414ee;border:1px solid #ef5b5b88;border-radius:14px;padding:18px 20px;max-width:520px;word-break:break-word}
+  .chipover{position:absolute;right:10px;top:10px;z-index:3;background:#0e0f13dd;border:1px solid var(--acc);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer}
+  .prevlab{position:absolute;left:10px;top:10px;font-size:11px;background:#000b;padding:2px 8px;border-radius:6px;z-index:3}
+  .th2{width:110px;height:110px;border-radius:8px;overflow:hidden;background:#000}.th2 img{width:100%;height:100%;object-fit:contain}
+  .ptext{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;white-space:pre-wrap;word-break:break-word}
+  .railhead{display:flex;align-items:center;gap:8px;padding:12px 12px 8px;border-bottom:1px solid var(--line)}
+  .railhead b{flex:1}
+  .filters{display:flex;gap:4px;padding:8px 12px;font-size:11px;flex-wrap:wrap}
+  .filters span{padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mute);cursor:pointer;user-select:none}
+  .filters span.on{color:var(--text);border-color:var(--acc)}
+  #jobs{overflow-y:auto;overflow-x:hidden;flex:1}
+  .job > div{min-width:0}
+  .job .refs .ref{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .job{display:grid;grid-template-columns:54px minmax(0,1fr);gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
+  .job:hover{background:var(--panel2)}
+  .job.sel{background:#7c5cff18;box-shadow:inset 3px 0 0 var(--acc)}
+  .job .th{width:54px;height:54px;border-radius:8px;overflow:hidden;background:#000;position:relative}
+  .job .th img{width:100%;height:100%;object-fit:cover}
+  .job .th .badge{position:absolute;left:3px;bottom:3px;font-size:9px;background:#000b;padding:0 4px;border-radius:4px}
+  .job .t1{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:14px}
+  .job .t2{font-size:11px;color:var(--mute);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .job .mini{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:5px}.job .mini i{display:block;height:100%;background:var(--acc);transition:width .4s}
+  .st{font-size:10px;padding:0 6px;border-radius:999px;border:1px solid}
+  .st.running{color:var(--acc2);border-color:#7c5cff88}.st.queued{color:var(--mute);border-color:var(--line)}.st.done{color:var(--ok);border-color:#33c48d66}.st.error{color:var(--bad);border-color:#ef5b5b66}.st.cancelled{color:var(--mute);border-color:var(--line)}
+  .job .x{position:absolute;right:8px;top:8px;font-size:11px;color:var(--mute);display:none}
+  .job:hover .x{display:block}.job .x:hover{color:var(--bad)}
+  .emptylist{color:var(--mute);font-size:12px;padding:16px;text-align:center}
+  .toast{position:fixed;right:18px;bottom:18px;z-index:9;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;max-width:420px;box-shadow:0 8px 30px #0008}
+  .toast.err{border-color:#ef5b5b88}
+  /* privacy lock: media blurred until the user presses 👁 on that item */
+  body.locked .sens:not(.shown) :is(img,video,.bg){filter:blur(28px) brightness(.55)!important}
+  body.locked .sens:not(.shown) video{pointer-events:none}
+  .eye{display:none;position:absolute;z-index:5;border:1px solid #fff5;background:#000c;color:#fff;border-radius:999px;cursor:pointer;font-size:12px;padding:6px 12px;white-space:nowrap}
+  body.locked .sens:not(.shown) > .eye{display:block;left:50%;top:50%;transform:translate(-50%,-50%)}
+  body.locked .sens.shown > .eye{display:block;right:8px;bottom:8px;padding:3px 8px;font-size:11px;opacity:.8}
+  .eye .h{display:none} body.locked .sens.shown > .eye .s{display:none} body.locked .sens.shown > .eye .h{display:inline}
+  .th2{position:relative} .th2 .eye{padding:3px 8px;font-size:11px}
+  body.locked .sens:not(.shown) > .eye.corner{left:10px;top:10px;transform:none}
+  body.locked .sens.shown > .eye.corner{right:auto;bottom:auto;left:10px;top:10px}
+  #lockBtnTop.on{border-color:var(--warn);color:var(--warn)}
+  /* draft + refs (where a value came from) */
+  :root{--ref:#4fb3ff}
+  h3{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .left.draft{box-shadow:inset 0 0 0 2px #4fb3ff88}
+  .dbadge{font-size:11px;border-radius:999px;padding:2px 9px;border:1px dashed var(--ref);color:var(--ref);white-space:nowrap}
+  .ref{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--ref);background:#4fb3ff14;border:1px solid #4fb3ff55;border-radius:999px;padding:1px 8px;cursor:pointer;white-space:nowrap;line-height:1.5}
+  .ref:hover{background:#4fb3ff30}
+  .ref .rx{color:var(--mute);padding-left:2px} .ref .rx:hover{color:var(--bad)}
+  .ref.dead{color:var(--mute);border-color:var(--line);background:none;cursor:default;text-decoration:line-through}
+  .slot .ref{position:absolute;left:6px;bottom:28px;z-index:4;background:#0e0f13e6}
+  .refsrow{display:flex;flex-wrap:wrap;gap:5px;margin:-4px 0 6px}
+  .job .refs{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+  .job .reuse{position:absolute;right:8px;bottom:8px;display:none;padding:2px 8px}
+  .job:hover .reuse{display:block}
+  .job.draftrow{border:1px dashed var(--ref);margin:8px;border-radius:10px;background:#4fb3ff0d}
+  .st.draft{color:var(--ref);border-color:#4fb3ff88;border-style:dashed}
+  .menu{position:fixed;z-index:20;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px;min-width:250px;box-shadow:0 10px 30px #000a}
+  .menu div{padding:7px 10px;border-radius:7px;font-size:13px;cursor:pointer}.menu div:hover{background:#7c5cff22}
+  .menu small{display:block;color:var(--mute);font-size:11px}
+  .lineage{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12.5px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  .lineage .k{color:var(--mute)}
+  .flash{animation:fl .7s}@keyframes fl{0%{box-shadow:inset 0 0 0 2px var(--acc)}100%{box-shadow:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">manga<span>·animate</span></div>
+  <div class="tabs"><div class="tab" data-m="i2v">Image → Video</div><div class="tab" data-m="flf">First → Last Frame</div></div>
+  <div class="model" id="modelLabel">Wan 2.2</div>
+  <div class="grow"></div>
+  <div class="pill"><span class="dot" id="dot"></span><span id="online">กำลังเชื่อมต่อ…</span>
+    · VRAM <div class="meter"><i id="mV"></i></div><span id="tV">–</span>
+    · RAM <div class="meter"><i id="mR"></i></div><span id="tR">–</span></div>
+  <button class="btn" id="lockBtnTop" title="ล็อกภาพ: เบลอภาพ/วิดีโอทั้งหมด ต้องกด 👁 ทีละอันถึงจะเห็น">🔓 ภาพเปิด</button>
+  <button class="btn" id="freeBtn" title="สั่ง ComfyUI ปล่อยโมเดลออกจาก VRAM/RAM (งานถัดไปจะโหลดใหม่ ช้าขึ้น ~20s)">🧹 Free RAM</button>
+</header>
+
+<main>
+  <!-- LEFT: form -->
+  <section class="left" id="form">
+    <div class="formhead"><b id="formTitle">งานใหม่</b><span class="dbadge" id="dbadge" style="display:none">ร่าง · ยังไม่ได้สร้าง</span><span class="grow"></span><button class="btn" id="clearBtn" title="ล้างฟอร์ม (ทิ้งร่าง)">ล้าง</button></div>
+    <div class="refsrow" id="refsRow"></div>
+    <h3 id="imgTitle">Image</h3>
+    <div class="slots" id="slots">
+      <div class="slot" data-k="a"></div>
+      <div class="slot" data-k="b" style="display:none"></div>
+    </div>
+    <div class="swap" style="margin-top:8px"><button class="btn" id="swapBtn">⇄ สลับภาพแรก / สุดท้าย</button></div>
+    <input type="file" accept="image/*" id="fileA" hidden><input type="file" accept="image/*" id="fileB" hidden>
+
+    <h3>Prompt <span id="refPrompt"></span></h3>
+    <textarea id="prompt" placeholder="อธิบายการเคลื่อนไหว (ภาษาอังกฤษดีสุด) เช่น the girl turns her head and smiles, hair blowing in the wind"></textarea>
+    <div class="chips" id="chips"></div>
+
+    <h3>Resolution <span id="refSettings"></span></h3>
+    <div class="seg" id="areaSeg"></div>
+    <div class="dims" id="dims">ใส่ภาพเพื่อคำนวณขนาด</div>
+
+    <div class="row">
+      <div><label>ความยาว <b id="lenLab"></b></label><input type="range" id="len" min="0" max="4" step="1" value="2"></div>
+      <div><label>Steps <b id="stepsLab"></b></label><input type="range" id="steps" min="4" max="8" step="2" value="4"></div>
+    </div>
+
+    <label><span>Seed <span id="refSeed"></span></span><b id="seedLab">สุ่มทุกครั้ง</b></label>
+    <div class="seed"><input id="seed" type="number" placeholder="สุ่ม"><button class="btn" id="diceBtn" title="สุ่มเลขใหม่แล้วล็อก">🎲</button><button class="btn" id="lockBtn" title="ล็อก seed (ใช้เลขเดิมทุกครั้ง)">🔓</button></div>
+
+    <details class="adv">
+      <summary>Advanced</summary>
+      <label>Negative prompt <span id="negNote" style="font-weight:400;font-size:11px"></span></label>
+      <textarea id="neg" style="min-height:70px"></textarea>
+      <div><label>NAG — ให้ negative มีผล <b id="nagLab"></b></label><input type="range" id="nag" min="0" max="20" step="1" value="0">
+        <div style="font-size:11px;color:var(--mute);margin-top:2px">CFG ล็อกที่ 1 (LoRA 4-step) ทำให้ negative ถูกข้าม · NAG ใส่ negative ผ่าน attention แทน · ค่าแนะนำ 11 · 0 = ปิด</div></div>
+      <div class="row">
+        <div><label>Shift <b id="shiftLab"></b></label><input type="range" id="shift" min="1" max="10" step="0.5" value="5"></div>
+        <div><label>LoRA strength <b id="loraLab"></b></label><input type="range" id="lora" min="0" max="1.5" step="0.1" value="1"></div>
+      </div>
+      <div class="row">
+        <div><label>FPS</label><select id="fps"><option>16</option><option>12</option><option>24</option></select></div>
+        <div><label>จำนวนคลิป (seed ต่างกัน)</label><select id="batch"><option>1</option><option>2</option><option>4</option></select></div>
+      </div>
+    </details>
+
+    <div class="run">
+      <button class="go" id="go">▶ Generate</button>
+      <div class="hint">Ctrl+Enter · กดซ้ำได้ งานจะต่อคิวทางขวา · วางภาพด้วย Ctrl+V ได้ · ⧉ ใช้ซ้ำ ที่งานไหนก็ได้ = คัดลอกมาเป็นร่างที่นี่</div>
+    </div>
+  </section>
+
+  <!-- CENTER -->
+  <section class="center">
+    <div class="stage">
+      <div class="player" id="player"><div class="placeholder">ยังไม่มีงาน — ใส่ภาพ + prompt แล้วกด Generate</div></div>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="stage" id="details" style="display:none"></div>
+  </section>
+
+  <!-- RIGHT: jobs -->
+  <aside class="rail">
+    <div class="railhead"><b>Jobs</b><button class="btn pri" id="newBtn">+ New</button></div>
+    <div class="filters" id="filters"></div>
+    <div id="jobs"></div>
+  </aside>
+</main>
+
+<script>
+// ---------- constants ----------
+const LENGTHS = [17, 33, 49, 65, 81];
+const AREAS = [
+  { v: 230400, t: "480p", s: "≈480×480" },
+  { v: 399360, t: "480p+", s: "≈480×832" },
+  { v: 409600, t: "640", s: "≈640×640" },
+];
+const CHIPS = ["anime style, 2D cel shading", "static camera", "slow camera push in", "hair blowing in the wind", "blinks slowly", "smiles gently", "petals falling", "subtle breathing motion"];
+const STATUS_TH = { queued: "รอคิว", running: "กำลังรัน", done: "เสร็จ", error: "พัง", cancelled: "ยกเลิก" };
+const FILTERS = [["all", "ทั้งหมด"], ["queued", "คิว"], ["done", "เสร็จ"], ["error", "พัง"]];
+
+// ---------- state ----------
+const S = {
+  mode: location.hash === "#flf" ? "flf" : "i2v",
+  slots: { a: null, b: null },          // {file|null, name|null, url, w, h, label}
+  area: 399360, seedLocked: false,
+  jobs: [], sel: null, progress: null, filter: "all", stats: null, viewKey: null,
+  refs: [],        // [{role: first|last|prompt|settings|seed, from: job id, note?}] — where form values came from
+  dirty: false,    // form edited since the last Generate → shown as a draft
+};
+const ROLE_TH = { first: "ภาพแรก", last: "ภาพสุดท้าย", prompt: "prompt", settings: "ค่าตั้ง", seed: "seed" };
+const $ = id => document.getElementById(id);
+
+// ---------- privacy lock ----------
+// locked: every .sens element blurs its media; 👁 reveals that one item (remembered by its reveal key until re-lock)
+S.locked = localStorage.getItem("ma-lock") !== "0";   // default ON
+S.revealed = new Set();
+const EYE = `<button class="eye" type="button"><span class="s">👁 ดู</span><span class="h">🙈 ซ่อน</span></button>`;
+const shownCls = rk => (!S.locked || S.revealed.has(rk)) ? " shown" : "";
+function applyLock() {
+  document.body.classList.toggle("locked", S.locked);
+  const b = $("lockBtnTop"); b.classList.toggle("on", S.locked);
+  b.textContent = S.locked ? "🔒 ล็อกภาพ" : "🔓 ภาพเปิด";
+  document.querySelectorAll(".sens[data-rk]").forEach(el => el.classList.toggle("shown", !S.locked || S.revealed.has(el.dataset.rk)));
+  document.querySelectorAll("#player video").forEach(v => { if (S.locked && !$("player").classList.contains("shown")) v.pause(); });
+}
+document.addEventListener("click", e => {
+  const eye = e.target.closest(".eye"); if (!eye) return;
+  e.stopPropagation(); e.preventDefault();          // capture phase: keep the slot/job click handlers from firing
+  const box = eye.closest(".sens"), rk = box.dataset.rk;
+  const show = !box.classList.contains("shown");
+  if (show) S.revealed.add(rk); else S.revealed.delete(rk);
+  box.classList.toggle("shown", show);
+  const v = box.querySelector("video"); if (v) { if (show) v.play().catch(() => {}); else v.pause(); }
+}, true);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtT = s => s == null || isNaN(s) ? "–" : (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : `${s.toFixed(s < 10 ? 1 : 0)}s`);
+const inUrl = n => `/files/inputs/${encodeURIComponent(n)}`;
+const outUrl = p => `/files/outputs/${p.split("/").map(encodeURIComponent).join("/")}`;
+
+function toast(msg, err = false) {
+  const t = document.createElement("div"); t.className = "toast" + (err ? " err" : ""); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), err ? 7000 : 3500);
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  let body = null; try { body = await r.json(); } catch {}
+  if (!r.ok) throw new Error(body?.detail ? (typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail)) : `HTTP ${r.status}`);
+  return body;
+}
+
+// ---------- refs / draft ----------
+const roleName = r => r === "first" && S.mode === "i2v" ? "ภาพ" : ROLE_TH[r];
+function refChip(r, removable) {
+  const dead = !S.jobs.some(j => j.id === r.from);
+  const txt = `${dead ? "" : "↳ "}${roleName(r.role)}${r.note ? " (" + esc(r.note) + ")" : ""} จาก #${r.from}${dead ? " ลบแล้ว" : ""}`;
+  return `<span class="ref${dead ? " dead" : ""}" ${dead ? 'title="งานต้นทางถูกลบแล้ว — ค่าที่คัดลอกมายังอยู่"' : `data-go="${r.from}" title="เปิด job #${r.from}"`}>${txt}${removable ? `<span class="rx" data-drop="${r.role}" title="ตัด ref นี้">✕</span>` : ""}</span>`;
+}
+function refsSummary(refs) {
+  if (!refs?.length) return "";
+  return refs.slice(0, 2).map(r => refChip(r)).join("") + (refs.length > 2 ? `<span class="ref" title="${refs.map(r => roleName(r.role) + " #" + r.from).join(", ")}">+${refs.length - 2}</span>` : "");
+}
+const getRef = role => S.refs.find(r => r.role === role);
+function setRef(role, from, note) { S.refs = S.refs.filter(r => r.role !== role).concat([{ role, from, ...(note ? { note } : {}) }]); }
+function dropRef(role) { if (getRef(role)) { S.refs = S.refs.filter(r => r.role !== role); renderRefs(); } }
+function markDirty() { S.dirty = true; renderRefs(); renderJobs(); saveDraft(); }
+function renderRefs() {
+  const active = S.refs.filter(r => r.role !== "last" || S.mode === "flf");
+  $("refsRow").innerHTML = active.length ? `<span style="font-size:11px;color:var(--mute)">ที่มา:</span>` + active.map(r => refChip(r, true)).join("") : "";
+  $("refPrompt").innerHTML = getRef("prompt") ? refChip(getRef("prompt"), true) : "";
+  $("refSettings").innerHTML = getRef("settings") ? refChip(getRef("settings"), true) : "";
+  $("refSeed").innerHTML = getRef("seed") ? refChip(getRef("seed"), true) : "";
+  for (const [k, role] of [["a", "first"], ["b", "last"]]) {
+    const el = document.querySelector(`.slot[data-k="${k}"]`); el.querySelector(".ref")?.remove();
+    const r = getRef(role); if (r && S.slots[k]) el.insertAdjacentHTML("beforeend", refChip(r, true));
+  }
+  const draft = S.dirty && !!S.slots.a;
+  $("form").classList.toggle("draft", draft);
+  $("dbadge").style.display = draft ? "" : "none";
+}
+// one capture-phase handler for every ref chip on the page (✕ drops a ref, the chip opens the source job)
+document.addEventListener("click", e => {
+  const x = e.target.closest("[data-drop]");
+  if (x) { e.stopPropagation(); dropRef(x.dataset.drop); markDirty(); return; }
+  const g = e.target.closest("[data-go]");
+  if (g) { e.stopPropagation(); S.sel = +g.dataset.go; renderAll(); }
+}, true);
+let draftTimer = null;
+function draftData() {
+  const sl = k => S.slots[k] && S.slots[k].name ? { name: S.slots[k].name, label: S.slots[k].label, w: S.slots[k].w, h: S.slots[k].h } : null;
+  return { mode: S.mode, slots: { a: sl("a"), b: sl("b") }, prompt: $("prompt").value, neg: $("neg").value, area: S.area,
+    len: +$("len").value, steps: +$("steps").value, shift: +$("shift").value, lora: +$("lora").value, nag: +$("nag").value, fps: $("fps").value,
+    seed: $("seed").value, seedLocked: S.seedLocked, batch: $("batch").value, refs: S.refs, dirty: S.dirty, title: $("formTitle").textContent };
+}
+function saveDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => fetch("/api/draft", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draftData()) }).catch(() => {}), 500);
+}
+async function restoreDraft() {
+  let d; try { d = await api("/api/draft"); } catch { return; }
+  if (!d || !d.mode) return;
+  setMode(d.mode);
+  $("prompt").value = d.prompt || ""; if (d.neg) $("neg").value = d.neg;
+  S.area = d.area || S.area; $("len").value = d.len ?? 2; $("steps").value = d.steps ?? 4; $("shift").value = d.shift ?? 5; $("lora").value = d.lora ?? 1; $("nag").value = d.nag ?? 0;
+  $("fps").value = d.fps || "16"; $("seed").value = d.seed ?? ""; S.seedLocked = !!d.seedLocked; $("batch").value = d.batch || "1";
+  for (const k of ["a", "b"]) { const s = d.slots?.[k]; S.slots[k] = s ? { file: null, name: s.name, url: inUrl(s.name), w: s.w, h: s.h, label: s.label } : null; }
+  S.refs = d.refs || []; S.dirty = !!d.dirty; if (d.title) $("formTitle").textContent = d.title;
+  renderSlots(); renderSettings();
+}
+
+// ---------- form: mode ----------
+function setMode(m) {
+  S.mode = m; history.replaceState(null, "", "#" + m);
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.m === m));
+  $("slots").classList.toggle("two", m === "flf");
+  document.querySelector('.slot[data-k="b"]').style.display = m === "flf" ? "" : "none";
+  $("imgTitle").textContent = m === "flf" ? "First & Last frame" : "Image";
+  renderSlots();
+}
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => { setMode(t.dataset.m); markDirty(); });
+
+// ---------- form: image slots ----------
+function renderSlots() {
+  for (const k of ["a", "b"]) {
+    const el = document.querySelector(`.slot[data-k="${k}"]`), s = S.slots[k];
+    const label = S.mode === "flf" ? (k === "a" ? "First" : "Last") : "Image";
+    el.classList.toggle("sens", !!s);
+    el.dataset.rk = s ? "slot:" + s.url : "";
+    el.classList.toggle("shown", !!s && shownCls("slot:" + s.url) !== "");
+    el.innerHTML = s
+      ? `<img src="${s.url}">${EYE}<div class="tag">${label}</div><div class="acts"><button data-act="replace" title="เปลี่ยนภาพ">⟳</button><button data-act="remove" title="ลบ">✕</button></div><div class="info">${esc(s.label)} · ${s.w}×${s.h}</div>`
+      : `<div class="empty"><b>+</b>${S.mode === "flf" ? (k === "a" ? "ภาพแรก" : "ภาพสุดท้าย") + "<br>" : ""}คลิก · ลากมาวาง · Ctrl+V</div>`;
+  }
+  renderDims(); renderRefs();
+}
+function setSlot(k, slot) { S.slots[k] = slot; renderSlots(); }
+function loadImageMeta(url) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = rej; i.src = url; });
+}
+async function pickFile(k, file) {
+  if (!file || !file.type.startsWith("image/")) return toast("ไฟล์นี้ไม่ใช่ภาพ", true);
+  const url = URL.createObjectURL(file);
+  let m; try { m = await loadImageMeta(url); } catch { return toast("เปิดภาพไม่ได้", true); }
+  const label = file.name || "pasted.png";
+  const slot = { file, name: null, url, ...m, label };
+  // upload now (not at Generate) so the draft survives a reload and batch/retry reuse one file
+  slot.uploading = (async () => {
+    const fd = new FormData(); fd.append("image", file, label); fd.append("slot", k);
+    try { slot.name = (await api("/api/uploads", { method: "POST", body: fd })).name; saveDraft(); }
+    catch (e) { toast("อัปโหลดภาพไม่สำเร็จ: " + e.message, true); }
+  })();
+  dropRef(k === "a" ? "first" : "last");
+  setSlot(k, slot); markDirty();
+}
+async function useInputName(k, name, label) {
+  const url = inUrl(name);
+  const m = await loadImageMeta(url);
+  setSlot(k, { file: null, name, url, ...m, label: label || name });
+}
+for (const k of ["a", "b"]) {
+  const el = document.querySelector(`.slot[data-k="${k}"]`), input = $(k === "a" ? "fileA" : "fileB");
+  el.onclick = e => {
+    if (e.target.dataset.act === "remove") { dropRef(k === "a" ? "first" : "last"); setSlot(k, null); markDirty(); return; }
+    input.click();
+  };
+  input.onchange = () => { if (input.files[0]) pickFile(k, input.files[0]); input.value = ""; };   // reset → the same file can be picked again
+  el.ondragover = e => { e.preventDefault(); el.classList.add("drag"); };
+  el.ondragleave = () => el.classList.remove("drag");
+  el.ondrop = e => { e.preventDefault(); el.classList.remove("drag"); if (e.dataTransfer.files[0]) pickFile(k, e.dataTransfer.files[0]); };
+}
+document.addEventListener("paste", e => {
+  const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith("image/"));
+  if (!f) return;
+  e.preventDefault();
+  pickFile(S.mode === "flf" && S.slots.a && !S.slots.b ? "b" : "a", f);
+});
+$("swapBtn").onclick = () => {
+  [S.slots.a, S.slots.b] = [S.slots.b, S.slots.a];
+  S.refs = S.refs.map(r => r.role === "first" ? { ...r, role: "last" } : r.role === "last" ? { ...r, role: "first" } : r);
+  renderSlots(); markDirty();
+};
+
+// ---------- form: settings ----------
+$("areaSeg").innerHTML = AREAS.map(a => `<div data-v="${a.v}">${a.t}<small>${a.s}</small></div>`).join("");
+$("areaSeg").onclick = e => { const d = e.target.closest("div[data-v]"); if (d) { S.area = +d.dataset.v; dropRef("settings"); renderSettings(); markDirty(); } };
+$("chips").innerHTML = CHIPS.map(c => `<span class="chip" data-c="${esc(c)}">+ ${esc(c)}</span>`).join("");
+$("chips").onclick = e => {
+  const c = e.target.dataset.c; if (!c) return;
+  const p = $("prompt"); p.value = p.value.trim() ? p.value.trim().replace(/[,.]?$/, ", ") + c : c; p.focus();
+  dropRef("prompt"); markDirty();
+};
+$("prompt").oninput = $("neg").oninput = () => { dropRef("prompt"); markDirty(); };
+function dims() {
+  const s = S.slots.a; if (!s) return null;
+  const r = s.w / s.h;
+  return { w: Math.round(Math.sqrt(S.area * r) / 16) * 16, h: Math.round(Math.sqrt(S.area / r) / 16) * 16 };
+}
+function renderDims() {
+  const d = dims();
+  let t = d ? `สร้างที่ <b>${d.w}×${d.h}</b> ตามสัดส่วนภาพ (ไม่โดน crop)` : "ใส่ภาพเพื่อคำนวณขนาด";
+  if (d && S.mode === "flf" && S.slots.b) {
+    const ra = S.slots.a.w / S.slots.a.h, rb = S.slots.b.w / S.slots.b.h;
+    if (Math.abs(ra - rb) / ra > 0.05) t += ` · <span style="color:var(--warn)">สัดส่วนภาพสุดท้ายไม่เท่าภาพแรก → จะถูก crop กลาง</span>`;
+  }
+  $("dims").innerHTML = t;
+}
+function renderSettings() {
+  [...$("areaSeg").children].forEach(d => d.classList.toggle("on", +d.dataset.v === S.area));
+  const L = LENGTHS[$("len").value], fps = +$("fps").value;
+  $("lenLab").textContent = `${L} เฟรม · ${(L / fps).toFixed(1)}s`;
+  $("stepsLab").textContent = $("steps").value;
+  $("shiftLab").textContent = (+$("shift").value).toFixed(1);
+  $("loraLab").textContent = (+$("lora").value).toFixed(1);
+  { const n = +$("nag").value; $("nagLab").textContent = n ? n : "ปิด";
+    $("negNote").innerHTML = n ? `<span style="color:var(--ok)">มีผล (NAG ${n})</span>` : `<span style="color:var(--warn,#e0a040)">ไม่มีผลตอนนี้ — เปิด NAG ด้านล่าง</span>`; }
+  $("lockBtn").textContent = S.seedLocked ? "🔒" : "🔓";
+  $("lockBtn").classList.toggle("on", S.seedLocked);
+  $("seedLab").textContent = S.seedLocked && $("seed").value !== "" ? `ล็อกที่ ${$("seed").value}` : "สุ่มทุกครั้ง";
+  renderDims();
+}
+["len", "steps", "shift", "lora", "nag", "fps"].forEach(id => $(id).oninput = () => { dropRef("settings"); renderSettings(); markDirty(); });
+$("seed").oninput = () => { dropRef("seed"); renderSettings(); markDirty(); };
+$("batch").onchange = () => markDirty();
+$("diceBtn").onclick = () => { $("seed").value = Math.floor(Math.random() * 1e9); S.seedLocked = true; dropRef("seed"); renderSettings(); markDirty(); };
+$("lockBtn").onclick = () => { S.seedLocked = !S.seedLocked; if (S.seedLocked && $("seed").value === "") $("seed").value = Math.floor(Math.random() * 1e9); dropRef("seed"); renderSettings(); markDirty(); };
+
+function clearForm() {
+  S.slots = { a: null, b: null }; $("prompt").value = ""; $("formTitle").textContent = "งานใหม่";
+  S.refs = []; S.dirty = false;
+  renderSlots(); renderJobs(); saveDraft(); $("prompt").focus();
+}
+$("clearBtn").onclick = clearForm;
+$("newBtn").onclick = () => { clearForm(); flashForm(); };
+function flashForm() { const f = $("form"); f.classList.remove("flash"); void f.offsetWidth; f.classList.add("flash"); }
+
+// ---------- generate ----------
+async function generate() {
+  const d = dims();
+  if (!S.slots.a) return toast("ใส่ภาพก่อน", true);
+  if (S.mode === "flf" && !S.slots.b) return toast("FLF ต้องใส่ภาพสุดท้ายด้วย", true);
+  if (!$("prompt").value.trim()) return toast("ใส่ prompt ก่อน", true);
+  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+  const n = +$("batch").value, base = S.seedLocked && $("seed").value !== "" ? +$("seed").value : -1;
+  $("go").disabled = true;
+  try {
+    for (const k of ["a", "b"]) if (S.slots[k]?.uploading) await S.slots[k].uploading;
+    let first = null;
+    for (let i = 0; i < n; i++) {
+      const params = {
+        prompt: $("prompt").value.trim(), negative: $("neg").value.trim(),
+        width: d.w, height: d.h, length: LENGTHS[$("len").value], steps: +$("steps").value,
+        seed: base < 0 ? -1 : base + i, shift: +$("shift").value, lora: +$("lora").value, nag: +$("nag").value, fps: +$("fps").value,
+      };
+      const fd = new FormData();
+      fd.append("mode", S.mode); fd.append("params", JSON.stringify(params));
+      const refs = S.refs.filter(r => (r.role !== "last" || S.mode === "flf") && (r.role !== "seed" || i === 0));
+      fd.append("refs", JSON.stringify(refs));
+      for (const k of S.mode === "flf" ? ["a", "b"] : ["a"]) {
+        const s = S.slots[k];
+        if (s.name) fd.append(`image_${k}_name`, s.name); else fd.append(`image_${k}`, s.file, s.label);
+      }
+      const job = await api("/api/jobs", { method: "POST", body: fd });
+      upsert(job);
+      for (const k of Object.keys(job.inputs)) if (S.slots[k] && !S.slots[k].name) S.slots[k].name = job.inputs[k];   // later batch items reuse the upload
+      first = first || job;
+    }
+    S.sel = first.id; S.dirty = false;
+    $("formTitle").textContent = `ส่งเป็น #${first.id} แล้ว · แก้แล้วกดซ้ำได้`;
+    renderRefs(); renderAll(); saveDraft();
+  } catch (e) { toast("ส่งงานไม่สำเร็จ: " + e.message, true); }
+  finally { $("go").disabled = false; }
+}
+$("go").onclick = generate;
+document.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); generate(); } });
+
+// ---------- jobs list ----------
+const RANK = { queued: 0, running: 1, done: 2, error: 2, cancelled: 2 };
+function upsert(job) {
+  const i = S.jobs.findIndex(j => j.id === job.id);
+  // an HTTP response can arrive after the WebSocket already reported a newer state
+  // (job starts instantly when the queue is empty) — never move a job backwards
+  if (i >= 0) { if (RANK[job.status] >= RANK[S.jobs[i].status]) S.jobs[i] = job; }
+  else S.jobs.unshift(job);
+  S.jobs.sort((a, b) => b.id - a.id);
+}
+function running() { return S.jobs.find(j => j.status === "running"); }
+function queuePos(job) { return S.jobs.filter(j => j.status === "queued").sort((a, b) => a.id - b.id).findIndex(j => j.id === job.id) + 1; }
+function etaFor(job) {
+  const p = S.progress, per = p?.eta_total || 120;
+  const left = running() && p ? Math.max(0, per - (Date.now() / 1000 - p.started_at)) : 0;
+  return left + (queuePos(job) - 1) * per;
+}
+$("filters").onclick = e => { const f = e.target.dataset.f; if (f) { S.filter = f; renderJobs(); } };
+function renderJobs() {
+  const counts = { queued: 0, done: 0, error: 0 };
+  S.jobs.forEach(j => { if (j.status === "running" || j.status === "queued") counts.queued++; else if (j.status === "done") counts.done++; else counts.error++; });
+  $("filters").innerHTML = FILTERS.map(([k, t]) => `<span data-f="${k}" class="${S.filter === k ? "on" : ""}">${t}${k !== "all" && counts[k] ? " " + counts[k] : ""}</span>`).join("");
+  const list = S.jobs.filter(j => S.filter === "all" || j.status === S.filter || (S.filter === "queued" && j.status === "running") || (S.filter === "error" && j.status === "cancelled"));
+  const draftRow = S.dirty && S.slots.a ? `<div class="job draftrow" data-draft="1">
+      <div class="th sens${S.locked ? "" : " shown"}"><img src="${S.slots.a.url}"><span class="badge">${S.mode === "flf" ? "FLF" : "I2V"}</span></div>
+      <div><div class="t1">ร่าง · ${esc($("prompt").value || "(ยังไม่มี prompt)")}</div><div class="t2"><span class="st draft">ร่าง ยังไม่สร้าง</span></div>
+        ${S.refs.length ? `<div class="refs">${refsSummary(S.refs)}</div>` : ""}</div></div>` : "";
+  if (!list.length && !draftRow) { $("jobs").innerHTML = `<div class="emptylist">ยังไม่มีงาน</div>`; return; }
+  $("jobs").innerHTML = draftRow + list.map(j => {
+    const pr = S.progress?.job_id === j.id ? S.progress : null;
+    let sub = "";
+    if (j.status === "running") sub = pr ? `${Math.round(pr.pct)}% · ${esc(pr.stage)}` : "เริ่ม…";
+    else if (j.status === "queued") sub = `${j.params.width}×${j.params.height} · ${j.params.length}f`;
+    else if (j.status === "done") sub = fmtT(j.finished_at - j.started_at) + ` · ${j.params.length}f`;
+    else sub = esc((j.error || "").slice(0, 38));
+    return `<div class="job ${j.id === S.sel ? "sel" : ""}" data-id="${j.id}">
+      <div class="th sens${S.locked ? "" : " shown"}"><img src="${inUrl(j.inputs.a)}" loading="lazy"><span class="badge">${j.mode === "flf" ? "FLF" : "I2V"}</span></div>
+      <div><div class="t1">#${j.id} · ${esc(j.params.prompt)}</div>
+        <div class="t2"><span class="st ${j.status}">${STATUS_TH[j.status]}${j.status === "queued" ? " #" + queuePos(j) : ""}</span>${sub}</div>
+        ${j.status === "running" ? `<div class="mini"><i style="width:${pr ? pr.pct : 0}%"></i></div>` : ""}
+        ${j.refs?.length ? `<div class="refs">${refsSummary(j.refs)}</div>` : ""}
+      </div>
+      <button class="btn reuse" data-reuse="${j.id}" title="คัดลอกงานนี้เป็นร่างในฟอร์ม (ยังไม่สร้าง)">⧉ ใช้ซ้ำ</button>
+      ${j.status !== "running" ? `<span class="x" data-del="${j.id}" title="${j.status === "queued" ? "ยกเลิก" : "ลบงานนี้ + ไฟล์วิดีโอ"}">✕</span>` : ""}
+    </div>`;
+  }).join("");
+}
+$("jobs").onclick = async e => {
+  if (e.target.closest("[data-draft]")) { flashForm(); return; }
+  const ru = e.target.dataset.reuse; if (ru) { reuse(S.jobs.find(j => j.id === +ru)); return; }
+  const del = e.target.dataset.del;
+  if (del) {
+    const j = S.jobs.find(x => x.id === +del);
+    try {
+      if (j.status === "queued") upsert(await api(`/api/jobs/${del}/cancel`, { method: "POST" }));
+      else await delJob(j);
+      renderAll();
+    } catch (err) { toast(err.message, true); }
+    return;
+  }
+  const row = e.target.closest(".job"); if (row) { S.sel = +row.dataset.id; renderAll(); }
+};
+
+async function delJob(j) {
+  if (!confirm(`ลบ #${j.id} พร้อมไฟล์วิดีโอ? กู้คืนไม่ได้`)) return;
+  const r = await api(`/api/jobs/${j.id}`, { method: "DELETE" });
+  S.jobs = S.jobs.filter(x => x.id !== j.id); if (S.sel === j.id) S.sel = null;
+  S.viewKey = null; renderAll(); toast(`ลบ #${j.id} แล้ว${r.removed?.length ? ` (ไฟล์ ${r.removed.length})` : ""}`);
+}
+
+// ---------- viewer ----------
+function selJob() { return S.jobs.find(j => j.id === S.sel) || null; }
+function renderViewer() {
+  const j = selJob(), p = $("player"), m = $("meta");
+  const key = j ? `${j.id}:${j.status}` : "none";
+  if (key === S.viewKey) {
+    if (j?.status === "running") updateOverlay();
+    if (j?.status === "queued") { const q = p.querySelector(".qpos"); if (q) q.textContent = qText(j); }
+    renderChip(); return;
+  }
+  S.viewKey = key;
+  const rk = j ? "job:" + j.id : "";
+  p.className = "player" + (j ? " sens" + shownCls(rk) : ""); p.dataset.rk = rk;
+  if (!j) { p.innerHTML = `<div class="placeholder">ยังไม่มีงาน — ใส่ภาพ + prompt แล้วกด Generate</div>`; m.innerHTML = ""; renderChip(); return; }
+  const P = j.params, kvBase = `<span class="kv">job #${j.id}</span><span class="kv">${j.mode === "flf" ? "FLF" : "I2V"}</span><span class="kv">📐 <b>${P.width}×${P.height}</b></span><span class="kv">🎞 <b>${P.length}f · ${P.fps}fps</b></span>`;
+  if (j.status === "running") {
+    p.innerHTML = `<div class="ov"><div class="bg" id="ovbg" style="background-image:url('${inUrl(j.inputs.a)}')"></div><span class="prevlab" id="prevlab" style="display:none"></span>${EYE.replace('class="eye"','class="eye corner"')}
+      <div class="box">
+        <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><b style="font-size:34px" id="ovPct">0%</b><span id="ovStage">เริ่ม…</span><span class="grow"></span><span style="color:var(--mute);font-size:12px" id="ovTime"></span></div>
+        <div class="segbar"><i id="ovBar" style="width:0"></i></div>
+        <div class="stp" id="ovSteps"></div>
+        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;align-items:center"><span class="kv" id="ovV">VRAM –</span><span class="kv" id="ovR">RAM –</span><span class="kv" id="ovQ"></span><span class="grow"></span><button class="btn" id="stopBtn">■ Stop</button></div>
+      </div></div>`;
+    $("stopBtn").onclick = () => api(`/api/jobs/${j.id}/cancel`, { method: "POST" }).then(() => toast("สั่งหยุดแล้ว")).catch(e => toast(e.message, true));
+    m.innerHTML = kvBase + `<span class="kv">🌱 <b>${P.seed}</b></span><span class="brk"></span>${reuseBtns(j)}`;
+    updateOverlay();
+  } else if (j.status === "queued") {
+    p.innerHTML = `<img class="bgimg" src="${inUrl(j.inputs.a)}">${EYE.replace('class="eye"','class="eye corner"')}<div class="ov" style="background:#000b"><div class="qbox"><b>รอคิว</b><span class="qpos">${qText(j)}</span><div style="margin-top:12px"><button class="btn" id="qCancel">✕ ยกเลิกงานนี้</button></div></div></div>`;
+    $("qCancel").onclick = async () => { try { upsert(await api(`/api/jobs/${j.id}/cancel`, { method: "POST" })); renderAll(); } catch (e) { toast(e.message, true); } };
+    m.innerHTML = kvBase + `<span class="kv">🌱 <b>${P.seed}</b></span><span class="brk"></span>${reuseBtns(j)}`;
+  } else if (j.status === "done") {
+    p.innerHTML = `<video src="${outUrl(j.output)}" controls ${shownCls(rk) ? "autoplay" : ""} loop muted playsinline></video>${EYE}`;
+    m.innerHTML = kvBase + `<span class="kv">⏱ <b>${fmtT(j.finished_at - j.started_at)}</b></span><span class="kv">🌱 <b>${P.seed}</b></span>`
+      + (j.peak_vram ? `<span class="kv">peak VRAM <b>${j.peak_vram.toFixed(1)}</b> · RAM <b>${j.peak_ram.toFixed(1)}</b> GB</span>` : "")
+      + `<span class="brk"></span><a class="btn" href="${outUrl(j.output)}" download style="text-decoration:none">⬇ Download</a>`
+      + reuseBtns(j);
+  } else {
+    p.innerHTML = `<img class="bgimg" src="${inUrl(j.inputs.a)}">${EYE.replace('class="eye"','class="eye corner"')}<div class="ov" style="background:#000c"><div class="errbox"><b style="color:var(--bad)">${j.status === "cancelled" ? "⏹ ยกเลิกแล้ว" : "❌ ล้มเหลว"}</b><div style="margin:6px 0">${esc(j.error || "")}</div>${hint(j)}<div style="margin-top:10px;display:flex;gap:6px"><button class="btn" id="eRetry">↻ ลองใหม่ (ค่าเดิม)</button><button class="btn" data-reuse-v="${j.id}">⧉ ใช้ซ้ำ (แก้ก่อน)</button></div></div></div>`;
+    $("eRetry").onclick = () => retry(j);
+    m.innerHTML = kvBase + `<span class="brk"></span>${reuseBtns(j)}`;
+  }
+  renderChip();
+}
+function qText(j) { return `ลำดับที่ ${queuePos(j)} · เริ่มประมาณ ${fmtT(etaFor(j))} จากนี้`; }
+function hint(j) {
+  const e = (j.error || "").toLowerCase();
+  if (e.includes("out of memory") || e.includes("ram")) return `<div style="font-size:12px;color:var(--mute)">แนะนำ: ลดความยาว/ขนาด หรือกด 🧹 Free RAM แล้วลองใหม่ · ปิดโปรแกรมอื่นที่กินแรม</div>`;
+  return "";
+}
+function renderChip() {
+  const p = $("player"), r = running(); p.querySelector(".chipover")?.remove();
+  if (r && r.id !== S.sel) {
+    const c = document.createElement("div"); c.className = "chipover";
+    c.textContent = `⏳ job #${r.id} · ${Math.round(S.progress?.job_id === r.id ? S.progress.pct : 0)}% · ดูงานที่กำลังรัน`;
+    c.onclick = () => { S.sel = r.id; renderAll(); };
+    p.appendChild(c);
+  }
+}
+function updateOverlay() {
+  const p = S.progress, j = selJob(); if (!j || !$("ovPct")) return;
+  const st = S.stats;
+  if (st) {
+    const hot = st.ram_used / st.ram_total > .93;
+    $("ovV").innerHTML = `VRAM <b>${st.vram_used.toFixed(1)}/${st.vram_total.toFixed(0)}</b>`;
+    $("ovR").innerHTML = `RAM <b style="color:${hot ? "var(--bad)" : "var(--text)"}">${st.ram_used.toFixed(1)}/${st.ram_total.toFixed(0)}</b>${hot ? " ⚠️" : ""}`;
+  }
+  $("ovQ").innerHTML = `คิวรอ <b>${S.jobs.filter(x => x.status === "queued").length}</b>`;
+  if (!p || p.job_id !== j.id) return;
+  const el = Date.now() / 1000 - p.started_at;
+  $("ovPct").textContent = Math.round(p.pct) + "%";
+  $("ovStage").textContent = p.stage + (p.steps ? ` · ${p.step}/${p.steps}` : "");
+  $("ovBar").style.width = p.pct + "%";
+  $("ovTime").textContent = `ผ่านไป ${fmtT(el)}` + (p.eta_total ? ` · เหลือ ~${fmtT(Math.max(0, p.eta_total - el))}` : " · กำลังวัดเวลา (งานแรกของขนาดนี้)");
+  if (p.preview) { const bg = $("ovbg"); bg.style.backgroundImage = `url('${p.preview}')`; bg.classList.add("sharp"); $("prevlab").style.display = ""; $("prevlab").textContent = "preview ระหว่าง sampling"; }
+  const done = Object.fromEntries((p.stages || []).map(s => [s.name, s.secs]));
+  const curIdx = p.order.indexOf(p.stage);
+  $("ovSteps").innerHTML = p.order.map((name, i) => {
+    if (name in done) return `<span style="color:var(--ok)">✓</span><span style="color:var(--ok)">${name}</span><span style="color:var(--mute)">${fmtT(done[name])}</span>`;
+    if (name === p.stage) return `<span>●</span><span>${name}${p.steps ? ` ${p.step}/${p.steps}` : ""}${p.sit ? ` · ${p.sit} s/it` : ""}</span><span style="color:var(--mute)">…</span>`;
+    if (curIdx > i) return `<span style="color:var(--mute)">–</span><span style="color:var(--mute)">${name} (ใช้ cache)</span><span></span>`;
+    return `<span style="color:var(--mute)">○</span><span style="color:var(--mute)">${name}</span><span></span>`;
+  }).join("");
+}
+setInterval(() => { if (selJob()?.status === "running") updateOverlay(); }, 1000);
+
+// ---------- details panel ----------
+function renderDetails() {
+  const j = selJob(), d = $("details");
+  if (!j) { d.style.display = "none"; d.dataset.key = ""; return; }
+  const kids = S.jobs.filter(x => x.refs?.some(r => r.from === j.id));
+  const key = `${j.id}:${j.status}:${kids.length}:${S.jobs.length}`;
+  if (d.dataset.key === key) return;
+  d.dataset.key = key; d.style.display = "";
+  const P = j.params;
+  const imgs = j.mode === "flf"
+    ? `<div style="display:flex;gap:6px;align-items:center"><div class="th2 sens${shownCls(`det:${j.id}:a`)}" data-rk="det:${j.id}:a"><img src="${inUrl(j.inputs.a)}">${EYE}</div>→<div class="th2 sens${shownCls(`det:${j.id}:b`)}" data-rk="det:${j.id}:b"><img src="${inUrl(j.inputs.b)}">${EYE}</div></div>`
+    : `<div class="th2 sens${shownCls(`det:${j.id}:a`)}" data-rk="det:${j.id}:a"><img src="${inUrl(j.inputs.a)}">${EYE}</div>`;
+  d.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"><b>ค่าที่ใช้ของ job #${j.id}</b><span class="kv">${j.mode === "flf" ? "FLF" : "I2V"}</span><span class="kv">${new Date(j.created_at * 1000).toLocaleString("th-TH")}</span><span class="grow"></span>
+      <button class="btn" id="dCopy">📋 คัดลอก prompt</button><button class="btn" id="dRetry" title="สร้างทันที ค่าเดิมทุกอย่าง">↻ รันซ้ำ</button><button class="btn" id="dRetryN" title="สร้างทันที ค่าเดิม แต่สุ่ม seed ใหม่">🎲 รันซ้ำ seed ใหม่</button><button class="btn pri" data-reuse-v="${j.id}">⧉ ใช้ซ้ำ</button></div>
+    <div style="display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start">${imgs}
+      <div><div style="font-size:11px;color:var(--mute);margin-bottom:4px">PROMPT</div><div class="ptext">${esc(P.prompt)}</div>
+        <details style="margin-top:8px"><summary style="font-size:12px;color:var(--mute);cursor:pointer">Negative prompt · ${P.nag ? "NAG " + P.nag : "ไม่มีผล (CFG 1, ไม่ได้เปิด NAG)"}</summary><div class="ptext" style="margin-top:6px;font-size:12px;color:var(--mute)">${esc(P.negative)}</div></details>
+        <div class="meta" style="margin-top:8px"><span class="kv">📐 <b>${P.width}×${P.height}</b></span><span class="kv">🎞 <b>${P.length}f · ${P.fps}fps</b></span><span class="kv">steps <b>${P.steps}</b></span><span class="kv">🌱 <b>${P.seed}</b></span><span class="kv">shift <b>${P.shift}</b></span><span class="kv">LoRA <b>${P.lora}</b></span></div>
+        ${j.stages?.length ? `<div class="meta">${j.stages.map(s => `<span class="kv">${esc(s.name)} <b>${fmtT(s.secs)}</b></span>`).join("")}</div>` : ""}
+      </div></div>
+    <div class="lineage">
+      <span class="k">ที่มา</span><span>${j.refs?.length ? j.refs.map(r => refChip(r)).join(" ") : `<span style="color:var(--mute)">สร้างใหม่ ไม่ได้มาจากงานอื่น</span>`}</span>
+      <span class="k">ถูกใช้ต่อโดย</span><span>${kids.length ? kids.map(k => `<span class="ref" data-go="${k.id}">#${k.id} (${k.refs.filter(r => r.from === j.id).map(r => roleName(r.role)).join(", ")})</span>`).join(" ") : `<span style="color:var(--mute)">ยังไม่มี</span>`}</span>
+    </div>`;
+  $("dCopy").onclick = async () => { try { await navigator.clipboard.writeText(P.prompt); toast("คัดลอก prompt แล้ว"); } catch { toast("คัดลอกไม่ได้", true); } };
+  $("dRetry").onclick = () => retry(j);
+  $("dRetryN").onclick = () => retry(j, true);
+}
+const allRefs = (j, newSeed) => ["first", ...(j.mode === "flf" ? ["last"] : []), "prompt", "settings", ...(newSeed ? [] : ["seed"])].map(role => ({ role, from: j.id }));
+async function retry(j, newSeed = false) {
+  const fd = new FormData(); fd.append("mode", j.mode); fd.append("params", JSON.stringify({ ...j.params, seed: newSeed ? -1 : j.params.seed }));
+  fd.append("refs", JSON.stringify(allRefs(j, newSeed)));
+  for (const k of Object.keys(j.inputs)) fd.append(`image_${k}_name`, j.inputs[k]);
+  try { const job = await api("/api/jobs", { method: "POST", body: fd }); upsert(job); S.sel = job.id; renderAll(); }
+  catch (e) { toast(e.message, true); }
+}
+function reuseBtns(j) {
+  return `<button class="btn pri" data-reuse-v="${j.id}" title="คัดลอกทั้งงานเป็นร่างในฟอร์มซ้าย — ยังไม่สร้างจนกว่าจะกด Generate">⧉ ใช้ซ้ำ</button><button class="btn" data-usemenu="${j.id}">ใช้เป็น… ▾</button>${j.status !== "running" && j.status !== "queued" ? `<button class="btn" data-del-v="${j.id}" title="ลบงาน + ไฟล์วิดีโอ" style="color:var(--bad);margin-left:auto">ลบงาน</button>` : ""}`;
+}
+document.addEventListener("click", e => {
+  document.querySelector(".menu")?.remove();
+  const dv = e.target.closest("[data-del-v]"); if (dv) { delJob(S.jobs.find(j => j.id === +dv.dataset.delV)).catch(err => toast(err.message, true)); return; }
+  const rv = e.target.closest("[data-reuse-v]"); if (rv) { reuse(S.jobs.find(j => j.id === +rv.dataset.reuseV)); return; }
+  const um = e.target.closest("[data-usemenu]"); if (um) { e.stopPropagation(); useMenu(um, S.jobs.find(j => j.id === +um.dataset.usemenu)); }
+});
+function useMenu(btn, j) {
+  const m = document.createElement("div"); m.className = "menu";
+  const done = j.status === "done";
+  m.innerHTML = `<div data-u="all">⧉ ใช้ซ้ำทั้งหมด<small>คัดลอกเป็นร่าง ยังไม่สร้าง</small></div>
+    <div data-u="a:first">🖼 ใช้ภาพ${j.mode === "flf" ? "แรก" : ""}ของ #${j.id} เป็นภาพแรก</div>
+    ${j.mode === "flf" ? `<div data-u="b:first">🖼 ใช้ภาพสุดท้ายของ #${j.id} เป็นภาพแรก</div>` : ""}
+    <div data-u="a:last">🏁 ใช้ภาพ${j.mode === "flf" ? "แรก" : ""}ของ #${j.id} เป็นภาพสุดท้าย<small>สลับเป็นโหมด FLF</small></div>
+    ${done ? `<div data-u="lf:first">➜ ใช้เฟรมสุดท้ายของคลิปเป็นภาพแรก<small>ต่อคลิป</small></div><div data-u="lf:last">🏁 ใช้เฟรมสุดท้ายของคลิปเป็นภาพสุดท้าย</div>` : ""}
+    <div data-u="prompt">✏️ ใช้แค่ prompt</div><div data-u="settings">⚙️ ใช้แค่ค่าตั้ง</div><div data-u="seed">🌱 ใช้แค่ seed</div>`;
+  const r = btn.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - 280)) + "px";
+  m.style.top = (r.bottom + 300 > innerHeight ? Math.max(8, r.top - 310) : r.bottom + 4) + "px";
+  m.onclick = ev => { ev.stopPropagation(); const u = ev.target.closest("[data-u]")?.dataset.u; if (u) { m.remove(); useAs(j, u); } };
+  document.body.appendChild(m);
+}
+function applySettings(P) {
+  $("len").value = Math.max(0, LENGTHS.indexOf(P.length)); $("steps").value = P.steps;
+  $("shift").value = P.shift; $("lora").value = P.lora; $("nag").value = P.nag || 0; $("fps").value = String(P.fps);
+  const area = P.width * P.height; S.area = AREAS.reduce((b, a) => Math.abs(a.v - area) < Math.abs(b.v - area) ? a : b).v;
+}
+// ⧉ reuse = copy the whole job into the form as a draft; nothing is generated until Generate
+async function reuse(j) {
+  if (!j) return;
+  if (S.dirty && S.slots.a && !confirm(`ฟอร์มมีร่างที่แก้ค้างอยู่ — แทนที่ด้วยค่าจาก job #${j.id}?`)) return;
+  const P = j.params;
+  setMode(j.mode);
+  $("prompt").value = P.prompt; $("neg").value = P.negative;
+  applySettings(P); $("seed").value = P.seed; S.seedLocked = true;
+  S.slots = { a: null, b: null };
+  try { for (const k of Object.keys(j.inputs)) await useInputName(k, j.inputs[k], `จาก #${j.id}`); }
+  catch { toast("ภาพต้นทางหายไปจากโฟลเดอร์ inputs", true); }
+  S.refs = allRefs(j, false);
+  $("formTitle").textContent = `ร่าง · ใช้ซ้ำจาก #${j.id}`;
+  renderSettings(); markDirty(); flashForm();
+  toast(`คัดลอก #${j.id} เป็นร่างแล้ว — แก้ได้ตามใจ แล้วกด Generate`);
+}
+// ▾ put one part of a job into the current draft — refs can come from many jobs
+async function useAs(j, what) {
+  try {
+    if (what === "all") return reuse(j);
+    if (what === "prompt") { $("prompt").value = j.params.prompt; $("neg").value = j.params.negative; setRef("prompt", j.id); }
+    else if (what === "settings") { applySettings(j.params); setRef("settings", j.id); renderSettings(); }
+    else if (what === "seed") { $("seed").value = j.params.seed; S.seedLocked = true; setRef("seed", j.id); renderSettings(); }
+    else {
+      const [src, slot] = what.split(":");
+      let name, note = null;
+      if (src === "lf") { name = (await api(`/api/jobs/${j.id}/last-frame`, { method: "POST" })).name; note = "เฟรมสุดท้าย"; }
+      else { name = j.inputs[src]; if (j.mode === "flf") note = src === "a" ? "ภาพแรก" : "ภาพสุดท้าย"; }
+      if (slot === "last" && S.mode !== "flf") setMode("flf");
+      await useInputName(slot === "first" ? "a" : "b", name, `จาก #${j.id}${note ? " · " + note : ""}`);
+      setRef(slot, j.id, note);
+    }
+    $("formTitle").textContent = "ร่าง · รวมจากหลายงาน";
+    markDirty(); flashForm(); toast(`ใส่ค่าจาก #${j.id} ในร่างแล้ว`);
+  } catch (e) { toast(e.message, true); }
+}
+
+function renderAll() { renderJobs(); renderViewer(); renderDetails(); }
+
+// ---------- header stats ----------
+function renderStats(snap) {
+  S.stats = snap.stats;
+  $("dot").classList.toggle("on", !!snap.comfy_online);
+  $("online").textContent = snap.comfy_online ? `ComfyUI ${snap.stats?.comfyui || ""}` : "ComfyUI offline (กำลังเปิด…)";
+  const st = snap.stats;
+  if (st) {
+    $("mV").style.width = (st.vram_used / st.vram_total * 100) + "%"; $("tV").textContent = `${st.vram_used.toFixed(1)}/${st.vram_total.toFixed(0)}`;
+    const rr = st.ram_used / st.ram_total;
+    $("mR").style.width = rr * 100 + "%"; $("mR").style.background = rr > .93 ? "var(--bad)" : rr > .8 ? "var(--warn)" : "var(--ok)";
+    $("tR").textContent = `${st.ram_used.toFixed(1)}/${st.ram_total.toFixed(0)}`;
+  }
+  if (selJob()?.status === "running") updateOverlay();
+}
+$("lockBtnTop").onclick = () => {
+  S.locked = !S.locked; localStorage.setItem("ma-lock", S.locked ? "1" : "0");
+  if (S.locked) S.revealed.clear();
+  applyLock(); renderJobs();
+};
+$("freeBtn").onclick = async () => { try { await api("/api/free", { method: "POST" }); toast("สั่ง ComfyUI ปล่อยโมเดลแล้ว"); } catch (e) { toast(e.message, true); } };
+
+// ---------- live updates ----------
+function notifyDone(j) {
+  try {
+    const ctx = new AudioContext(), o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = j.status === "done" ? 880 : 220; g.gain.value = .08; o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + .18);
+  } catch {}
+  if ("Notification" in window && Notification.permission === "granted" && document.hidden)
+    new Notification(j.status === "done" ? `job #${j.id} เสร็จแล้ว` : `job #${j.id} ${STATUS_TH[j.status]}`, { body: j.params.prompt.slice(0, 80) });
+}
+function connectWS() {
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`);
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.type === "stats") { if (m.progress) S.progress = m.progress; renderStats(m); }
+    else if (m.type === "progress") { S.progress = m.progress; renderJobs(); if (S.sel === m.progress.job_id) updateOverlay(); else renderChip(); }
+    else if (m.type === "job") {
+      const prev = S.jobs.find(j => j.id === m.job.id);
+      upsert(m.job);
+      if (prev?.status === "running" && m.job.status !== "running") { notifyDone(m.job); if (S.progress?.job_id === m.job.id) S.progress = null; }
+      renderAll();
+    } else if (m.type === "deleted") { S.jobs = S.jobs.filter(j => j.id !== m.id); renderAll(); }
+  };
+  ws.onclose = () => { $("online").textContent = "ขาดการเชื่อมต่อเว็บ — กำลังต่อใหม่…"; $("dot").classList.remove("on"); setTimeout(async () => { await loadJobs(); connectWS(); }, 2000); };
+}
+async function loadJobs() {
+  try {
+    S.jobs = await api("/api/jobs?limit=300");
+    if (S.sel == null || !S.jobs.some(j => j.id === S.sel)) S.sel = running()?.id ?? S.jobs[0]?.id ?? null;
+    S.viewKey = null; $("details").dataset.key = ""; renderAll();
+  } catch {}
+}
+
+// ---------- boot ----------
+(async () => {
+  try { const st = await api("/api/status"); $("modelLabel").textContent = st.model; $("neg").value = st.default_negative; S.progress = st.progress; renderStats(st); } catch {}
+  applyLock(); setMode(S.mode); renderSettings(); await loadJobs(); await restoreDraft(); renderRefs(); renderJobs(); connectWS();
+})();
+</script>
+</body>
+</html>
