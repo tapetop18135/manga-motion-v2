@@ -10,7 +10,7 @@ while True:
     if not st.get("running") and not st.get("queued"): break
     time.sleep(10)
 jobs = {s: httpx.get(f"{API}/api/jobs/{s}").json() for s in srcs}
-imgs = [MA + "\inputs\\" + j["inputs"]["a"] for j in jobs.values()]
+imgs = [os.path.join(MA, "inputs", j["inputs"]["a"]) for j in jobs.values()]
 env = dict(os.environ, PYTHONIOENCODING="utf-8")
 subprocess.run([r"C:\ComfyUI_windows_portable\python_embeded\python.exe", "-u", MA + r"\scripts\magi_panels.py", MA + r"\data\magi_0.2", *imgs], cwd=MA, env=env, check=True)
 def name(b, W, H):
@@ -23,18 +23,15 @@ def name(b, W, H):
 NEG = "彩色，上色，3D渲染，照片写实，分格融合，边框位移，跨格渗色，版式改变，镜头平移，镜头缩放，线条模糊，线稿融化，手部畸形，多余手指，脸部扭曲，静止不动，新增对话框，水印"
 for s, j in jobs.items():
     stem = os.path.splitext(j["inputs"]["a"])[0]
-    d = json.load(open(f"{MA}\data\magi_0.2\{stem}.json")); W, H = d["size"]
+    d = json.load(open(os.path.join(MA, "data", "magi_0.2", stem + ".json"))); W, H = d["size"]
     panels = []
     for b in d["panels"]:
         b = [max(b[0], 0), max(b[1], 0), min(b[2], W), min(b[3], H)]; zh, en = name(b, W, H); panels.append([zh, en, b])
     n = len(panels)
-    cfg = {"image": f"{MA}\inputs\{j['inputs']['a']}", "layout_zh": "单格整页" if n == 1 else f"白底黑框{n}格分镜",
+    cfg = {"image": os.path.join(MA, "inputs", j["inputs"]["a"]), "layout_zh": "单格整页" if n == 1 else f"白底黑框{n}格分镜",
            "layout_en": "Single full-page panel" if n == 1 else f"{n}-panel layout with black frames", "panels": panels}
-    cp = f"{SP}\j{s}.json"; json.dump(cfg, open(cp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    cp = os.path.join(SP, f"j{s}.json"); json.dump(cfg, open(cp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"#{s}: {n} panels {[(p[0], p[2]) for p in panels]}", flush=True)
-    subprocess.run([sys.executable, HERE + "\page2.py", cp], env=env, check=True, capture_output=True)
-    o = json.load(open(f"{SP}\j{s}_out.json", encoding="utf-8"))
-    p = dict(j["params"], prompt=o["B"], negative=NEG, nag=0)
-    r = httpx.post(API + "/api/jobs", data={"mode": "i2v", "image_a_name": j["inputs"]["a"], "params": json.dumps(p, ensure_ascii=False),
-        "refs": json.dumps([{"role": "first", "from": s}, {"role": "settings", "from": s}, {"role": "seed", "from": s}])}, timeout=30).json()
-    print(f"queued #{r['id']} <- #{s}\n{o['B']}\n", flush=True)
+    subprocess.run([sys.executable, os.path.join(HERE, "page2.py"), cp], env=env, check=True, capture_output=True)
+    # prompts (v3 rules + checks) + motion-LoRA gate + queue — waits for an idle GPU inside qwen_v3
+    subprocess.run([sys.executable, os.path.join(HERE, "qwen_v3.py"), f"j{s}:{s}"], env=env, check=True)

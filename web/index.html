@@ -134,6 +134,8 @@
   .job .refs{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
   .job .reuse{position:absolute;right:8px;bottom:8px;display:none;padding:2px 8px}
   .job:hover .reuse{display:block}
+  .kv.mtr.ok{border-color:#2e7d5a}.kv.mtr.warn{border-color:#b88a2e;color:#e0b050}.kv.mtr.bad{border-color:#a84444;color:#e07070}
+  .mbadge{font-size:10px;padding:0 6px;border-radius:8px;border:1px solid}.mbadge.warn{color:#e0b050;border-color:#b88a2e}.mbadge.bad{color:#e07070;border-color:#a84444}.mbadge.lora{color:#b9a3ff;border-color:#6a55c8}
   .job.draftrow{border:1px dashed var(--ref);margin:8px;border-radius:10px;background:#4fb3ff0d}
   .st.draft{color:var(--ref);border-color:#4fb3ff88;border-style:dashed}
   .menu{position:fixed;z-index:20;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px;min-width:250px;box-shadow:0 10px 30px #000a}
@@ -190,6 +192,9 @@
       <summary>Advanced</summary>
       <label>Negative prompt <span id="negNote" style="font-weight:400;font-size:11px"></span></label>
       <textarea id="neg" style="min-height:70px"></textarea>
+      <div id="ampBox"><label>แรงขยับ (PainterI2V) <b id="ampLab"></b></label><input type="range" id="amp" min="1" max="1.5" step="0.05" value="1.2">
+        <div style="font-size:11px;color:var(--mute);margin-top:2px">แก้อาการ slow-motion ของ LoRA 4-step · ทดสอบแล้ว 1.2 ดีสุด · 1.35 ขึ้นไปภาพเริ่มเพี้ยน · 1.0 = ปิด (เฉพาะ I2V)</div>
+        <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:400"><input type="checkbox" id="autoRetry" checked> รันใหม่อัตโนมัติถ้านิ่งเกิน/ภาพเพี้ยน (สูงสุด 2 ครั้ง)</label></div>
       <div><label>NAG — ให้ negative มีผล <b id="nagLab"></b></label><input type="range" id="nag" min="0" max="20" step="1" value="0">
         <div style="font-size:11px;color:var(--mute);margin-top:2px">CFG ล็อกที่ 1 (LoRA 4-step) ทำให้ negative ถูกข้าม · NAG ใส่ negative ผ่าน attention แทน · ค่าแนะนำ 11 · 0 = ปิด</div></div>
       <div class="row">
@@ -327,7 +332,7 @@ let draftTimer = null;
 function draftData() {
   const sl = k => S.slots[k] && S.slots[k].name ? { name: S.slots[k].name, label: S.slots[k].label, w: S.slots[k].w, h: S.slots[k].h } : null;
   return { mode: S.mode, slots: { a: sl("a"), b: sl("b") }, prompt: $("prompt").value, neg: $("neg").value, area: S.area,
-    len: +$("len").value, steps: +$("steps").value, shift: +$("shift").value, lora: +$("lora").value, nag: +$("nag").value, fps: $("fps").value,
+    len: +$("len").value, steps: +$("steps").value, shift: +$("shift").value, lora: +$("lora").value, nag: +$("nag").value, amp: +$("amp").value, autoRetry: $("autoRetry").checked, fps: $("fps").value,
     seed: $("seed").value, seedLocked: S.seedLocked, batch: $("batch").value, refs: S.refs, dirty: S.dirty, title: $("formTitle").textContent };
 }
 function saveDraft() {
@@ -339,7 +344,7 @@ async function restoreDraft() {
   if (!d || !d.mode) return;
   setMode(d.mode);
   $("prompt").value = d.prompt || ""; if (d.neg) $("neg").value = d.neg;
-  S.area = d.area || S.area; $("len").value = d.len ?? 2; $("steps").value = d.steps ?? 4; $("shift").value = d.shift ?? 5; $("lora").value = d.lora ?? 1; $("nag").value = d.nag ?? 0;
+  S.area = d.area || S.area; $("len").value = d.len ?? 2; $("steps").value = d.steps ?? 4; $("shift").value = d.shift ?? 5; $("lora").value = d.lora ?? 1; $("nag").value = d.nag ?? 0; $("amp").value = d.amp ?? 1.2; $("autoRetry").checked = d.autoRetry ?? true;
   $("fps").value = d.fps || "16"; $("seed").value = d.seed ?? ""; S.seedLocked = !!d.seedLocked; $("batch").value = d.batch || "1";
   for (const k of ["a", "b"]) { const s = d.slots?.[k]; S.slots[k] = s ? { file: null, name: s.name, url: inUrl(s.name), w: s.w, h: s.h, label: s.label } : null; }
   S.refs = d.refs || []; S.dirty = !!d.dirty; if (d.title) $("formTitle").textContent = d.title;
@@ -449,6 +454,8 @@ function renderSettings() {
   $("stepsLab").textContent = $("steps").value;
   $("shiftLab").textContent = (+$("shift").value).toFixed(1);
   $("loraLab").textContent = (+$("lora").value).toFixed(1);
+  $("ampLab").textContent = +$("amp").value > 1 ? (+$("amp").value).toFixed(2) : "ปิด";
+  $("ampBox").style.display = S.mode === "flf" ? "none" : "";
   { const n = +$("nag").value; $("nagLab").textContent = n ? n : "ปิด";
     $("negNote").innerHTML = n ? `<span style="color:var(--ok)">มีผล (NAG ${n})</span>` : `<span style="color:var(--warn,#e0a040)">ไม่มีผลตอนนี้ — เปิด NAG ด้านล่าง</span>`; }
   $("lockBtn").textContent = S.seedLocked ? "🔒" : "🔓";
@@ -456,7 +463,7 @@ function renderSettings() {
   $("seedLab").textContent = S.seedLocked && $("seed").value !== "" ? `ล็อกที่ ${$("seed").value}` : "สุ่มทุกครั้ง";
   renderDims();
 }
-["len", "steps", "shift", "lora", "nag", "fps"].forEach(id => $(id).oninput = () => { dropRef("settings"); renderSettings(); markDirty(); });
+["len", "steps", "shift", "lora", "nag", "amp", "fps"].forEach(id => $(id).oninput = () => { dropRef("settings"); renderSettings(); markDirty(); });
 $("seed").oninput = () => { dropRef("seed"); renderSettings(); markDirty(); };
 $("batch").onchange = () => markDirty();
 $("diceBtn").onclick = () => { $("seed").value = Math.floor(Math.random() * 1e9); S.seedLocked = true; dropRef("seed"); renderSettings(); markDirty(); };
@@ -487,7 +494,7 @@ async function generate() {
       const params = {
         prompt: $("prompt").value.trim(), negative: $("neg").value.trim(),
         width: d.w, height: d.h, length: LENGTHS[$("len").value], steps: +$("steps").value,
-        seed: base < 0 ? -1 : base + i, shift: +$("shift").value, lora: +$("lora").value, nag: +$("nag").value, fps: +$("fps").value,
+        seed: base < 0 ? -1 : base + i, shift: +$("shift").value, lora: +$("lora").value, nag: +$("nag").value, motion_amp: +$("amp").value, auto_retry: $("autoRetry").checked, fps: +$("fps").value,
       };
       const fd = new FormData();
       fd.append("mode", S.mode); fd.append("params", JSON.stringify(params));
@@ -549,7 +556,7 @@ function renderJobs() {
     return `<div class="job ${j.id === S.sel ? "sel" : ""}" data-id="${j.id}">
       <div class="th sens${S.locked ? "" : " shown"}"><img src="${inUrl(j.inputs.a)}" loading="lazy"><span class="badge">${j.mode === "flf" ? "FLF" : "I2V"}</span></div>
       <div><div class="t1">#${j.id} · ${esc(j.params.prompt)}</div>
-        <div class="t2"><span class="st ${j.status}">${STATUS_TH[j.status]}${j.status === "queued" ? " #" + queuePos(j) : ""}</span>${sub}</div>
+        <div class="t2"><span class="st ${j.status}">${STATUS_TH[j.status]}${j.status === "queued" ? " #" + queuePos(j) : ""}</span>${sub}${metricsBadge(j)}${Object.keys(j.params.loras || {}).map(k => `<span class="mbadge lora" title="${esc(j.params.lora_reason || "")}">🧩 ${esc(k)}</span>`).join("")}</div>
         ${j.status === "running" ? `<div class="mini"><i style="width:${pr ? pr.pct : 0}%"></i></div>` : ""}
         ${j.refs?.length ? `<div class="refs">${refsSummary(j.refs)}</div>` : ""}
       </div>
@@ -581,6 +588,19 @@ async function delJob(j) {
   S.viewKey = null; renderAll(); toast(`ลบ #${j.id} แล้ว${r.removed?.length ? ` (ไฟล์ ${r.removed.length})` : ""}`);
 }
 
+// motion metrics from app/motion.py — top5 = how much the moving part moves, drift = how far it wandered from the source
+const VERDICT = { ok: ["ok", "ขยับดี"], low: ["warn", "นิ่งเกิน"], warped: ["bad", "ภาพเพี้ยน"] };
+function metricsKv(j) {
+  const m = j.metrics; if (!m || !m.verdict) return "";
+  const [cls, th] = VERDICT[m.verdict] || ["", m.verdict];
+  const extra = m.retry ? ` → รันใหม่เป็น <span class="ref" data-go="${m.retry}">#${m.retry}</span>` : m.gave_up ? " · ลองครบแล้ว" : "";
+  return `<span class="kv mtr ${cls}" title="top5 = การขยับของส่วนที่ขยับมากสุด (ต่ำกว่า 25 = นิ่ง) · drift = ภาพหลุดจากต้นฉบับ (เกิน 30 = เพี้ยน)">📈 ${th} · ขยับ <b>${m.top5}</b> · เพี้ยน <b>${m.drift}</b>${extra}</span>`;
+}
+function metricsBadge(j) {
+  const m = j.metrics; if (!m || !m.verdict || m.verdict === "ok") return "";
+  return `<span class="mbadge ${VERDICT[m.verdict][0]}">${VERDICT[m.verdict][1]}${m.retry ? " ↻" : ""}</span>`;
+}
+
 // ---------- viewer ----------
 function selJob() { return S.jobs.find(j => j.id === S.sel) || null; }
 function renderViewer() {
@@ -595,7 +615,13 @@ function renderViewer() {
   const rk = j ? "job:" + j.id : "";
   p.className = "player" + (j ? " sens" + shownCls(rk) : ""); p.dataset.rk = rk;
   if (!j) { p.innerHTML = `<div class="placeholder">ยังไม่มีงาน — ใส่ภาพ + prompt แล้วกด Generate</div>`; m.innerHTML = ""; renderChip(); return; }
-  const P = j.params, kvBase = `<span class="kv">job #${j.id}</span><span class="kv">${j.mode === "flf" ? "FLF" : "I2V"}</span><span class="kv">📐 <b>${P.width}×${P.height}</b></span><span class="kv">🎞 <b>${P.length}f · ${P.fps}fps</b></span>`;
+  const P = j.params, kvBase = `<span class="kv">job #${j.id}</span><span class="kv">${j.mode === "flf" ? "FLF" : "I2V"}</span><span class="kv">📐 <b>${P.width}×${P.height}</b></span><span class="kv">🎞 <b>${P.length}f · ${P.fps}fps</b></span>`
+    + (j.mode === "i2v" && P.motion_amp > 1 ? `<span class="kv">💨 แรงขยับ <b>${P.motion_amp}</b></span>` : "")
+    + (P.pipeline ? `<span class="kv" title="สร้างโดย pipeline อัตโนมัติ">🤖 ${esc(P.pipeline)}</span>` : "")
+    + (Object.keys(P.loras || {}).length
+        ? Object.entries(P.loras).map(([k, v]) => `<span class="kv" title="motion LoRA — ต่อประโยค trigger อังกฤษท้าย prompt ให้อัตโนมัติ">🧩 ${esc(k)} <b>${v}</b>${P.lora_reason ? ` · เพราะ ${esc(P.lora_reason)}` : ""}</span>`).join("")
+        : P.lora_reason ? `<span class="kv">🧩 ไม่ใส่ LoRA · ${esc(P.lora_reason)}</span>` : "")
+    + metricsKv(j);
   if (j.status === "running") {
     p.innerHTML = `<div class="ov"><div class="bg" id="ovbg" style="background-image:url('${inUrl(j.inputs.a)}')"></div><span class="prevlab" id="prevlab" style="display:none"></span>${EYE.replace('class="eye"','class="eye corner"')}
       <div class="box">
@@ -729,7 +755,7 @@ function useMenu(btn, j) {
 }
 function applySettings(P) {
   $("len").value = Math.max(0, LENGTHS.indexOf(P.length)); $("steps").value = P.steps;
-  $("shift").value = P.shift; $("lora").value = P.lora; $("nag").value = P.nag || 0; $("fps").value = String(P.fps);
+  $("shift").value = P.shift; $("lora").value = P.lora; $("nag").value = P.nag || 0; $("amp").value = P.motion_amp || 1; $("autoRetry").checked = P.auto_retry ?? true; $("fps").value = String(P.fps);
   const area = P.width * P.height; S.area = AREAS.reduce((b, a) => Math.abs(a.v - area) < Math.abs(b.v - area) ? a : b).v;
 }
 // ⧉ reuse = copy the whole job into the form as a draft; nothing is generated until Generate

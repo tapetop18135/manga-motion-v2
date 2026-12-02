@@ -13,7 +13,7 @@ import uuid
 import httpx
 import websockets
 
-from . import db
+from . import db, motion
 from .config import COMFY_URL, COMFY_WS, OUTPUTS
 from .workflows import NODE_STAGE, STAGE_ORDER, build
 
@@ -197,6 +197,7 @@ class Worker:
             await self.poll_stats()
             job = db.update(jid, status="done", output=out, finished_at=time.time(),
                             peak_vram=round(self.peak["vram"], 2), peak_ram=round(self.peak["ram"], 2), stages=p["stages"])
+            job = await self._score_and_retry(job)
         except Cancelled:
             job = db.update(jid, status="cancelled", error="หยุดระหว่างทำงาน", finished_at=time.time(), stages=p["stages"])
         except JobError as e:
@@ -213,6 +214,27 @@ class Worker:
             self.progress = None
             await hub.send({"type": "job", "job": job})
             await hub.send({"type": "stats", **self.snapshot()})
+
+    async def _score_and_retry(self, job: dict) -> dict:
+        """Measure motion; if too still or warped, queue one adjusted re-run (I2V only, max motion.MAX_ATTEMPTS)."""
+        P = job["params"]
+        try:
+            m = await asyncio.to_thread(motion.score, job["output"], P["width"], P["height"])
+        except Exception as e:
+            log.warning("motion score failed for job %s: %r", job["id"], e)
+            return job
+        nxt = motion.next_params(P, m["verdict"]) if job["mode"] == "i2v" else None
+        if nxt:
+            what = (f"แรงขยับ {P.get('motion_amp', 1.0)}→{nxt['motion_amp']}" if nxt.get("motion_amp") != P.get("motion_amp")
+                    else f"seed ใหม่ {nxt['seed']}")
+            note = ("นิ่งเกิน" if m["verdict"] == "low" else "ภาพเพี้ยน") + f" → รันใหม่อัตโนมัติ ({what})"
+            new = db.create(job["mode"], nxt, job["inputs"], [{"role": "settings", "from": job["id"], "note": note}])
+            m["retry"] = new["id"]
+            await hub.send({"type": "job", "job": new})
+            self.wake.set()
+        elif m["verdict"] != "ok" and job["mode"] == "i2v":
+            m["gave_up"] = True        # out of attempts — keep the clip, flag it in the UI
+        return db.update(job["id"], metrics=m)
 
     @staticmethod
     def _format_prompt_error(data: dict) -> str:

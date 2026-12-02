@@ -32,10 +32,13 @@ _conn.executescript(
     CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- e.g. the form draft
     """
 )
-if "refs" not in [r[1] for r in _conn.execute("PRAGMA table_info(jobs)")]:   # migrate DBs made before refs existed
+_cols = [r[1] for r in _conn.execute("PRAGMA table_info(jobs)")]
+if "refs" not in _cols:      # migrate DBs made before refs existed
     _conn.execute("ALTER TABLE jobs ADD COLUMN refs TEXT")
+if "metrics" not in _cols:   # motion metrics + verdict (app/motion.py)
+    _conn.execute("ALTER TABLE jobs ADD COLUMN metrics TEXT")
     _conn.commit()
-_JSON = ("params", "inputs", "stages", "refs")
+_JSON = ("params", "inputs", "stages", "refs", "metrics")
 
 
 def _row(r):

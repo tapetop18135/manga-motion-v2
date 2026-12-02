@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import db
-from .config import DEFAULT_NEGATIVE, FFMPEG, INPUTS, MODEL_LABEL, OUTPUTS, WEB
+from .config import MOTION_LORAS, DEFAULT_NEGATIVE, FFMPEG, INPUTS, MODEL_LABEL, OUTPUTS, WEB
 from .worker import hub, worker
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -106,6 +106,11 @@ def _clean_params(raw: dict) -> dict:
         "lora": float(raw.get("lora", 1.0)),
         "fps": int(raw.get("fps", 16)),
         "nag": max(0.0, min(30.0, float(raw.get("nag", 0) or 0))),
+        "motion_amp": max(1.0, min(2.0, float(raw.get("motion_amp", 1.2) or 1.0))),
+        "auto_retry": bool(raw.get("auto_retry", True)),
+        "loras": {k: max(0.0, min(1.5, float(v))) for k, v in (raw.get("loras") or {}).items() if k in MOTION_LORAS and float(v or 0) > 0},
+        "lora_reason": str(raw.get("lora_reason") or "")[:300],   # why the auto pipeline turned motion LoRAs on/off (shown in the UI)
+        "pipeline": str(raw.get("pipeline") or "")[:40],
     }
 
 

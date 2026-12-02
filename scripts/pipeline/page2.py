@@ -8,7 +8,9 @@ SP = os.path.join(os.path.dirname(os.path.dirname(HERE)), "data", "pipeline")  #
 os.makedirs(SP, exist_ok=True); MA = r"C:\work\manga-animate"
 cfg = json.load(open(sys.argv[1], encoding="utf-8")); tag = os.path.splitext(os.path.basename(sys.argv[1]))[0]
 st = httpx.get("http://127.0.0.1:8020/api/status", timeout=10).json()
-if st.get("running") or st.get("queued"): sys.exit("ABORT: Wan job running/queued")
+import time
+while st.get("running") or st.get("queued"):   # never share the GPU with a Wan job — wait for an idle queue
+    time.sleep(10); st = httpx.get("http://127.0.0.1:8020/api/status", timeout=10).json()
 httpx.post("http://127.0.0.1:8188/free", json={"unload_models": True, "free_memory": True}, timeout=30)
 page = Image.open(cfg["image"]).convert("RGB")
 FMT = {"short": "The caption for image should be quite short without long purple prose and slop. Cover main objects and details.\n",

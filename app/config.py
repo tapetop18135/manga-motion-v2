@@ -32,3 +32,14 @@ DEFAULT_NEGATIVE = (
     "JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，"
     "手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走, realistic, 3d, photo"
 )
+
+# Optional motion LoRAs, stacked after lightx2v on both experts: name -> (high-noise file, low-noise file)
+MOTION_LORAS = {
+    # civitai 1944129 v1.0 (epoch 5); ComfyUI lists subfolders with a backslash on Windows
+    "bounce": (r"motion\slop_bounce_HighNoise-000005.safetensors", r"motion\slop_bounce_LowNoise-000005.safetensors"),
+}
+
+# English trigger appended to the prompt whenever that LoRA is on (LoRA was captioned in English; user-verified 2026-12-02)
+MOTION_LORA_TRIGGERS = {
+    "bounce": "Her breasts bounce, shake, jiggle and sway.",
+}

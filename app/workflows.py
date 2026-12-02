@@ -1,5 +1,5 @@
 """ComfyUI API graphs for Wan 2.2 I2V and First-Last-Frame, plus how progress maps onto them."""
-from .config import MODELS
+from .config import MODELS, MOTION_LORA_TRIGGERS, MOTION_LORAS
 
 # progress groups: node ids → (label, pct_from, pct_to). Same label = same stage in the UI.
 STAGES = [
@@ -17,6 +17,11 @@ NODE_STAGE = {n: (label, lo, hi) for label, lo, hi, nodes in STAGES for n in nod
 def build(mode: str, params: dict, inputs: dict, job_id: int) -> dict:
     p = params
     half = p["steps"] // 2
+    prompt = p["prompt"]
+    for name, strength in (p.get("loras") or {}).items():
+        trig = MOTION_LORA_TRIGGERS.get(name)
+        if strength and trig and trig.lower() not in prompt.lower():
+            prompt = prompt.rstrip() + " " + trig
     g = {
         "1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": MODELS["high"]}},
         "2": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": MODELS["low"]}},
@@ -25,7 +30,7 @@ def build(mode: str, params: dict, inputs: dict, job_id: int) -> dict:
         "5": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["3", 0], "shift": p["shift"]}},
         "6": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["4", 0], "shift": p["shift"]}},
         "7": {"class_type": "CLIPLoader", "inputs": {"clip_name": MODELS["text_encoder"], "type": "wan", "device": "default"}},
-        "8": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["7", 0], "text": p["prompt"]}},
+        "8": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["7", 0], "text": prompt}},
         "9": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["7", 0], "text": p["negative"]}},
         "10": {"class_type": "VAELoader", "inputs": {"vae_name": MODELS["vae"]}},
         "11": {"class_type": "LoadImage", "inputs": {"image": inputs["a"]}},
@@ -46,6 +51,17 @@ def build(mode: str, params: dict, inputs: dict, job_id: int) -> dict:
     }
     common = {"positive": ["8", 0], "negative": ["9", 0], "vae": ["10", 0],
               "width": p["width"], "height": p["height"], "length": p["length"], "batch_size": 1}
+    # optional motion LoRAs (e.g. bounce) chained after the lightx2v LoRA on each expert, before ModelSamplingSD3
+    nid = 100
+    for name, strength in (p.get("loras") or {}).items():
+        if name not in MOTION_LORAS or not strength:
+            continue
+        for src_key, file in (("5", MOTION_LORAS[name][0]), ("6", MOTION_LORAS[name][1])):
+            prev = g[src_key]["inputs"]["model"]
+            g[str(nid)] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": prev, "lora_name": file, "strength_model": float(strength)}}
+            g[src_key]["inputs"]["model"] = [str(nid), 0]
+            NODE_STAGE.setdefault(str(nid), NODE_STAGE["1"] if src_key == "5" else NODE_STAGE["2"])
+            nid += 1
     # CFG stays 1 for the 4-step LoRA, which makes ComfyUI skip the negative entirely.
     # NAG (KJNodes WanVideoNAG) applies the negative inside cross-attention instead — near-zero extra cost.
     nag = float(p.get("nag", 0) or 0)
@@ -59,5 +75,10 @@ def build(mode: str, params: dict, inputs: dict, job_id: int) -> dict:
         g["18"] = {"class_type": "LoadImage", "inputs": {"image": inputs["b"]}}
         g["12"] = {"class_type": "WanFirstLastFrameToVideo", "inputs": {**common, "start_image": ["11", 0], "end_image": ["18", 0]}}
     else:
-        g["12"] = {"class_type": "WanImageToVideo", "inputs": {**common, "start_image": ["11", 0]}}
+        amp = float(p.get("motion_amp", 1.0) or 1.0)
+        if amp > 1.0:
+            # PainterI2V: drop-in for WanImageToVideo that scales the motion latent (slow-motion fix for 4-step LoRAs)
+            g["12"] = {"class_type": "PainterI2V", "inputs": {**common, "start_image": ["11", 0], "motion_amplitude": amp}}
+        else:
+            g["12"] = {"class_type": "WanImageToVideo", "inputs": {**common, "start_image": ["11", 0]}}
     return g

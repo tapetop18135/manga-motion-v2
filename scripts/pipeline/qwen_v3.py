@@ -44,9 +44,27 @@ def write_line(cap, log):
     line = re.sub(r"[A-Za-z]+", "", line)
     for w in STATIC: line = line.replace(w, "")
     return line
+# ---- auto motion-LoRA gate (simple v1: ToriiGate caption keywords; a WD tagger gate can replace this later) ----
+BREAST = re.compile(r"\b(breasts?|boobs?|nipples?|bust|topless|cleavage|areolae?)\b", re.I)
+FEMALE = re.compile(r"\b(she|her|woman|women|girl|girls|female|futanari)\b", re.I)
+MALE_ONLY = re.compile(r"\b(male chest|pectorals?|his chest)\b", re.I)
+def decide_loras(caps):
+    """Return ({lora: strength}, reason). Bounce on if any panel shows a female with visible breasts."""
+    male_only = None
+    for i, c in enumerate(caps, 1):
+        text = c.get("short", "") + " " + c.get("long", "")
+        b, f, m = BREAST.search(text), FEMALE.search(text), MALE_ONLY.search(text)
+        if b and f:
+            return {"bounce": 0.9}, f'ช่อง {i}: คำบรรยายมี "{b.group(0)}" + ตัวละครหญิง ("{f.group(0)}")'
+        if m and not f:
+            male_only = f'ช่อง {i}: เจอแต่ "{m.group(0)}" (ผู้ชาย)'
+    return {}, (male_only + " → ไม่ใส่") if male_only else "ไม่พบคำว่าหน้าอกในคำบรรยายของทุกช่อง"
+
 NEG = "彩色，上色，3D渲染，照片写实，分格融合，边框位移，跨格渗色，版式改变，镜头平移，镜头缩放，线条模糊，线稿融化，手部畸形，多余手指，脸部扭曲，静止不动，新增对话框，水印"
 st = httpx.get(API + "/api/status").json()
-if st.get("running") or st.get("queued"): sys.exit("ABORT: Wan busy")
+import time
+while st.get("running") or st.get("queued"):   # never share the GPU with a Wan job — wait for an idle queue
+    time.sleep(10); st = httpx.get("http://127.0.0.1:8020/api/status", timeout=10).json()
 for arg in sys.argv[1:]:
     tag, src = arg.split(":"); src = int(src)
     cfg = json.load(open(f"{SP}/{tag}.json", encoding="utf-8")); caps = json.load(open(f"{SP}/{tag}_out.json", encoding="utf-8"))["caps"]
@@ -58,7 +76,12 @@ for arg in sys.argv[1:]:
          + "每一格同时原地持续动起来。镜头完全锁定整页，不缩放不平移，分镜边框、格间留白和文字绝不移动。")
     json.dump({"B3": B}, open(f"{SP}/{tag}_v3.json", "w", encoding="utf-8"), ensure_ascii=False)
     j = httpx.get(f"{API}/api/jobs/{src}").json()
-    p = dict(j["params"], prompt=B, negative=NEG, nag=0)
+    loras, why = decide_loras(caps)
+    print(f"  [{tag}] motion LoRA: {loras or 'off'} ({why})", flush=True)
+    p = dict(j["params"], prompt=B, negative=NEG, nag=0, loras=loras, lora_reason=why, pipeline="auto v3")
+    p.setdefault("motion_amp", 1.2); p["auto_retry"] = True
+    if float(p.get("motion_amp") or 1.0) <= 1.0: p["motion_amp"] = 1.2
+    p.pop("attempt", None)
     r = httpx.post(API + "/api/jobs", data={"mode": "i2v", "image_a_name": j["inputs"]["a"], "params": json.dumps(p, ensure_ascii=False),
         "refs": json.dumps([{"role": "first", "from": src}, {"role": "settings", "from": src}, {"role": "seed", "from": src}])}, timeout=30).json()
     print(f"queued #{r['id']} (v3) vs #{src}\n{B}\n", flush=True)
